@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Team Win-Loss Matrix</title>
+    <style>
+      body {
+        font-family: sans-serif;
+        padding: 20px;
+      }
+      h1 {
+        margin-bottom: 20px;
+      }
+      .error {
+        color: #d32f2f;
+        font-weight: bold;
+      }
+
+      table {
+        border-collapse: collapse;
+        margin-top: 10px;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+      }
+      th,
+      td {
+        border: 1px solid #ccc;
+        padding: 12px;
+        text-align: center;
+        width: 50px;
+      }
+      th {
+        background-color: #f5f5f5;
+        font-weight: bold;
+      }
+      .team-label {
+        font-weight: bold;
+        background-color: #fafafa;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Head-to-Head Win Records</h1>
+
+    <div id="table-container">
+      <table id="dataTable">
+        <thead></thead>
+        <tbody></tbody>
+        <tfoot></tfoot>
+      </table>
+    </div>
+
+    <script>
+      async function populateTable() {
+        try {
+          const response = await fetch("./data.json");
+          if (!response.ok) throw new Error("Failed to load data file.");
+
+          const data = await response.json();
+          generateMatrix(data);
+        } catch (error) {
+          console.error(error);
+        }
+      }
+
+      function generateMatrix(jsonData) {
+        const teams = Object.keys(jsonData).sort();
+        const n = teams.length;
+
+        // use a 2D array to separate data processing from DOM rendering
+        const grid = Array.from({ length: n }, () => Array(n).fill("--"));
+
+        // iterate only the upper triangle (unique matchups) to optimize performance
+        for (let i = 0; i < n; i++) {
+          for (let j = i + 1; j < n; j++) {
+            const teamA = teams[i];
+            const teamB = teams[j];
+
+            let winsA = 0;
+            let winsB = 0;
+
+            if (jsonData[teamA] && jsonData[teamA][teamB]) {
+              winsA = jsonData[teamA][teamB].W;
+              winsB = jsonData[teamA][teamB].L; // A's loss is B's win
+            }
+            grid[i][j] = winsA;
+            grid[j][i] = winsB;
+          }
+        }
+
+        const table = document.getElementById("dataTable");
+        const thead = table.querySelector("thead");
+        const tbody = table.querySelector("tbody");
+        const tfoot = table.querySelector("tfoot");
+
+        const headerHtml =
+          "<tr><th>Tm</th>" +
+          teams.map((t) => `<th>${t}</th>`).join("") +
+          "</tr>";
+        thead.innerHTML = headerHtml;
+
+        const footherHtml =
+          "<tr><th>Tm</th>" +
+          teams.map((t) => `<th>${t}</th>`).join("") +
+          "</tr>";
+        tfoot.innerHTML = footherHtml;
+
+        const bodyHtml = grid
+          .map((row, index) => {
+            const rowLabel = `<td class="team-label">${teams[index]}</td>`;
+            const rowCells = row
+              .map((cell, colIndex) => {
+                return `<td>${cell}</td>`;
+              })
+              .join("");
+            return `<tr>${rowLabel}${rowCells}</tr>`;
+          })
+          .join("");
+
+        tbody.innerHTML = bodyHtml;
+      }
+
+      populateTable();
+    </script>
+  </body>
+</html>
